@@ -1,13 +1,13 @@
 # Driving data recorder
 
-Speed-gated collection of UVC dash video and decoded CAN on the Jetson SSD, with an optional phone UI at `/record`. Recording does **not** require the web app; thresholds and paths persist in `~/.config/sonata-recorder/config.json` on the Jetson eMMC.
+Speed-gated collection of UVC dash video and decoded CAN on the Jetson, with an optional phone UI at `/record`. Recording does **not** require the web app; thresholds and paths persist in `~/.config/sonata-recorder/config.json`.
 
 ## What gets stored
 
 Each **segment** (one speed-gated drive burst, or a forced test) is a directory:
 
 ```text
-/mnt/ssd/sonata/recordings/2026-11-30/20261130T154200Z/
+~/sonata/recordings/2026-11-30/20261130T154200Z/
   segment.json
   video.mp4          # fragmented H.264 (1 s fragments)
   can.jsonl          # decoded vehicle state @ 50 Hz
@@ -28,28 +28,30 @@ Power loss: if `RECORDING` is still present in a folder on the next boot, the se
 
 Thresholds are configurable on `/record` and saved to the config file. Force **on/off** modes override the gate until set back to **Auto** (force mode is **not** saved across reboot).
 
-Simulator mode (`python run.py --simulate`) uses a null video backend and writes segments under `./recordings` unless the SSD mount exists.
+Simulator mode (`python run.py --simulate`) uses a null video backend and the same default output path as on the Jetson.
 
-## SSD and time
+## Storage and time
 
-1. Mount the 2 TB SSD (example):
+**Default output directory** (when `output_dir` is blank in config):
+
+1. `SONATA_RECORDINGS_DIR` if set in the environment
+2. `/mnt/ssd/sonata/recordings` if that directory exists (optional extra data disk)
+3. Otherwise **`~/sonata/recordings`** (typical when you boot the Jetson from the SSD — no separate `/mnt/ssd` needed)
+
+One-time setup as the user that runs the service (e.g. `jetson`):
 
 ```bash
-sudo mkdir -p /mnt/ssd
-# /etc/fstab entry (adjust UUID and fs type):
-# UUID=xxxx  /mnt/ssd  ext4  defaults,nofail  0  2
-sudo mkdir -p /mnt/ssd/sonata/recordings
-sudo chown jetson:jetson /mnt/ssd/sonata/recordings
+mkdir -p ~/sonata/recordings
 ```
 
-2. Enable **chrony** so segment folder names use sensible wall time:
+To use another path, set it on `/record` or in `~/.config/sonata-recorder/config.json` (`output_dir`), or export `SONATA_RECORDINGS_DIR` in the systemd unit.
+
+Enable **chrony** so segment folder names use sensible wall time:
 
 ```bash
 sudo apt install -y chrony
 sudo systemctl enable --now chrony
 ```
-
-The systemd unit does **not** require the SSD mount. If `/mnt/ssd/sonata/recordings` is missing, the recorder logs a warning and uses `./recordings` relative to the service working directory (avoid filling eMMC in production).
 
 ## Boot services
 
@@ -76,19 +78,30 @@ ExecStart=.../python run.py --channel can0 --bitrate 500000 --recorder-config /h
 
 ### Mac push setup (fast LAN transfer)
 
-1. On the Mac: **System Settings → General → Sharing → Remote Login** (note your Mac’s LAN IP).
-2. On the Jetson (as the service user, e.g. `jetson`):
+The Jetson **pushes** to your Mac over SSH. There is **no password prompt** from the web UI (`BatchMode=yes`), so you need **SSH keys** once; after that Send/Refresh sync work unattended.
+
+1. On the Mac: **System Settings → General → Sharing → Remote Login** ON. Note your Mac’s **LAN IP** (e.g. `192.168.1.42`), not `localhost`.
+
+2. On the Jetson, as the **same Linux user that runs systemd** (check `User=` in `sonata-can-dash.service`):
 
 ```bash
-ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519   # if needed
-ssh-copy-id YOUR_USER@MAC_LAN_IP
+whoami
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519   # if ~/.ssh/id_ed25519 missing
+ssh-copy-id YOUR_MAC_USER@MAC_LAN_IP
+ssh YOUR_MAC_USER@MAC_LAN_IP "echo ok"    # should print ok without asking for a password
 ```
 
-3. On **/files**, set **Host**, **SSH user**, and **Destination path** (default `~/sonata-recordings`), then **Save sync target**.
+If `ssh-copy-id` is not installed: `sudo apt install openssh-client`.
 
-4. Use **Send** for selected segments (or **Select not synced** first). Progress appears on the page. Successfully sent segments are recorded in `~/.config/sonata-recorder/synced.json`.
+3. On **/files**, set **Host** = Mac IP or hostname only (e.g. `192.168.1.42`, not `ryan@192.168.1.42`), **SSH user** = your Mac login, **Destination** = `~/sonata-recordings`. **Save**, then **Test SSH**.
 
-5. If you copied data earlier with `pull_recordings.sh`, tap **Refresh sync** so those segments show as **Synced** (dry-run rsync against the Mac).
+4. **rsync error 255** almost always means SSH failed (no key, wrong user/IP, Remote Login off, Mac asleep, different Wi‑Fi). Fix with the `ssh` test above before using Send.
+
+**Don’t want keys?** Run **`scripts/pull_recordings.sh` on the Mac** instead — the Mac pulls from the Jetson using *your* SSH key to the Jetson (opposite direction).
+
+5. Use **Send** for selected segments (or **Select not synced** first). Progress appears on the page. Successfully sent segments are recorded in `~/.config/sonata-recorder/synced.json`.
+
+6. If you copied data earlier with `pull_recordings.sh`, tap **Refresh sync** so those segments show as **Synced** (dry-run rsync against the Mac).
 
 **Download** (browser on the Mac): one segment → `video.mp4`; multiple → one uncompressed `.tar`. Still-recording segments cannot be deleted, sent, or downloaded.
 

@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from can_reader.decode import FrameDecoder
-from can_reader.reader import CanReader, FrameSourceReader
+from can_reader.manager import ReaderManager
 from can_reader.state import SharedState
 from dashboard.app import create_app
 from recorder.controller import RecorderController
@@ -77,25 +77,17 @@ def main(argv: list[str] | None = None) -> int:
     state = SharedState()
     decoder = FrameDecoder(state, gear_map_path=args.gear_map)
 
+    reader_mgr = ReaderManager(
+        state,
+        decoder,
+        channel=args.channel,
+        interface=args.interface,
+        bitrate=args.bitrate,
+        boot_simulate=bool(args.simulate),
+    )
     if args.simulate:
-        from can_reader.simulator import Simulator
-
-        sim = Simulator()
-        reader: CanReader | FrameSourceReader = FrameSourceReader(
-            state,
-            source=sim.next_frame,
-            interface_label="simulator",
-            decoder=decoder,
-        )
         log.info("Starting in SIMULATOR mode (no vehicle bus)")
     else:
-        reader = CanReader(
-            state,
-            channel=args.channel,
-            interface=args.interface,
-            bitrate=args.bitrate,
-            decoder=decoder,
-        )
         log.info(
             "Starting live reader on %s:%s @ %d (listen-only)",
             args.interface,
@@ -103,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
             args.bitrate,
         )
 
-    reader.start()
+    reader_mgr.start()
 
     recorder: RecorderController | None = None
     file_services: RecordingFileServices | None = None
@@ -118,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
         file_services = RecordingFileServices(recorder.get_config)
         log.info("Recorder enabled (config %s)", args.recorder_config or "default")
 
-    app = create_app(state, recorder=recorder, files=file_services)
+    app = create_app(state, recorder=recorder, files=file_services, reader=reader_mgr)
 
     import uvicorn
 
@@ -131,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         if recorder is not None:
             recorder.stop()
-        reader.stop()
+        reader_mgr.stop()
     return 0
 
 

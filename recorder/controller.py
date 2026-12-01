@@ -68,11 +68,7 @@ class RecorderController:
         self._recovered_done = False
 
         out = self._cfg.resolved_output_dir()
-        if out == Path.cwd() / "recordings" and not Path("/mnt/ssd/sonata/recordings").is_dir():
-            log.warning(
-                "SSD mount /mnt/ssd/sonata/recordings not found; using %s",
-                out,
-            )
+        log.info("Recorder output directory: %s", out)
 
     def start(self) -> None:
         self._stop.clear()

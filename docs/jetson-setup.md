@@ -151,7 +151,73 @@ sudo ip link set can0 up type can bitrate 500000 listen-only on
 
 | Symptom | Check |
 |---|---|
+| **Web page won’t load** | See [Web UI troubleshooting](#web-ui-troubleshooting) below |
 | No `can0` | Overlay / `mttcan` / cabling |
 | `candump` empty, errors up | Polarity H/L, ground, car awake, bitrate 500k |
 | Frames but dashboard stale | `python run.py` running? firewall? phone on same LAN? |
 | Checksum errors climbing | Noisy wiring / wrong DLC; decoder still shows speeds |
+
+### Web UI troubleshooting
+
+Run these **on the Jetson** (SSH or serial).
+
+**1. Is the service running?**
+
+```bash
+sudo systemctl status sonata-can-dash.service --no-pager
+sudo journalctl -u sonata-can-dash.service -n 80 --no-pager
+```
+
+Look for `Uvicorn running on http://0.0.0.0:8080`. If the unit is `failed` or restart-looping, the log usually shows a missing venv, bad path, or `ModuleNotFoundError`.
+
+**2. Paths and user in the unit**
+
+The shipped unit assumes `User=jetson`, `WorkingDirectory=/home/jetson/sonata-can-dash`, and venv at `.venv/bin/python`. If your username or clone path differs, fix the unit:
+
+```bash
+sudo systemctl edit --full sonata-can-dash.service
+sudo systemctl daemon-reload
+sudo systemctl restart sonata-can-dash.service
+```
+
+**3. Does Python start outside systemd?**
+
+```bash
+cd /home/jetson/sonata-can-dash   # your path
+source .venv/bin/activate
+python run.py --channel can0 --bitrate 500000 --host 0.0.0.0 --port 8080
+```
+
+Then on the Jetson: `curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/` (expect `200`).
+
+**4. Is anything listening on 8080?**
+
+```bash
+ss -tlnp | grep 8080
+```
+
+**5. Use the Jetson’s LAN IP (not `localhost`) from your phone/Mac**
+
+```bash
+hostname -I
+```
+
+Open `http://<that-ip>:8080/` — same Wi‑Fi or hotspot as the Jetson.
+
+**6. Firewall**
+
+```bash
+sudo ufw status
+# if active: sudo ufw allow 8080/tcp
+```
+
+**7. Venv / dependencies**
+
+```bash
+cd /home/jetson/sonata-can-dash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+On Jetson, if `torch` fails to install from PyPI, install the NVIDIA/Jetson wheel you already use for lanes, or temporarily comment torch out of `requirements.txt` and install the rest — the dashboard and recorder do not import torch at startup.

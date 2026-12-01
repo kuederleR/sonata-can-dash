@@ -1,4 +1,4 @@
-"""Persistent recorder configuration (eMMC, survives reboot)."""
+"""Persistent recorder configuration (survives reboot)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,14 @@ KMH_PER_MPH = 1.609344
 
 
 def default_output_dir() -> Path:
-    ssd = Path("/mnt/ssd/sonata/recordings")
-    if ssd.is_dir():
-        return ssd
-    return Path.cwd() / "recordings"
+    """Where segments are stored when output_dir is unset in config."""
+    env = os.environ.get("SONATA_RECORDINGS_DIR", "").strip()
+    if env:
+        return Path(env).expanduser()
+    legacy = Path("/mnt/ssd/sonata/recordings")
+    if legacy.is_dir():
+        return legacy
+    return Path.home() / "sonata" / "recordings"
 
 
 def default_config_path() -> Path:

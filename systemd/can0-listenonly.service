@@ -6,7 +6,8 @@ Before=sonata-can-dash.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'ip link set can0 down 2>/dev/null; ip link set can0 up type can bitrate 500000 listen-only on'
+# Do not fail the unit if can0 is missing (dashboard should still start).
+ExecStart=/bin/sh -c 'ip link set can0 down 2>/dev/null; ip link set can0 up type can bitrate 500000 listen-only on' || true
 ExecStop=/bin/sh -c 'ip link set can0 down 2>/dev/null || true'
 
 [Install]

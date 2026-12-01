@@ -273,6 +273,31 @@
     pollTransfer();
   });
 
+  document.getElementById("sync-test").addEventListener("click", async () => {
+    clearMsg();
+    const r = await fetch("/api/files/sync-config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sync_host: syncHost.value.trim(),
+        sync_user: syncUser.value.trim(),
+        sync_dest: syncDest.value.trim() || "~/sonata-recordings",
+      }),
+    });
+    if (!r.ok) {
+      const body = await r.json().catch(() => ({}));
+      showMsg(body.detail || "Save before test failed", true);
+      return;
+    }
+    const t = await fetch("/api/files/ssh-test", { method: "POST" });
+    const body = await t.json().catch(() => ({}));
+    if (!t.ok) {
+      showMsg(body.detail || "SSH test failed", true);
+      return;
+    }
+    showMsg(body.message || "SSH OK", false);
+  });
+
   document.getElementById("sync-save").addEventListener("click", async () => {
     const r = await fetch("/api/files/sync-config", {
       method: "PUT",

@@ -18,6 +18,83 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+_SSH_HINT = (
+    "SSH must work without a password (the service uses BatchMode=yes). "
+    "On the Jetson, as the same user that runs the dashboard: "
+    "ssh-copy-id YOUR_USER@MAC_LAN_IP — after Mac Remote Login is on."
+)
+
+
+def _format_rsync_failure(code: int, lines: list[str]) -> str:
+    interesting = [
+        ln
+        for ln in lines
+        if ln
+        and (
+            ln.startswith("rsync:")
+            or ln.startswith("ssh:")
+            or "Permission denied" in ln
+            or "Connection refused" in ln
+            or "Could not resolve" in ln
+            or "No route to host" in ln
+        )
+    ]
+    tail = "\n".join(interesting[-5:]) if interesting else "\n".join(lines[-5:])
+    msg = tail.strip() or f"rsync exited {code}"
+    if code == 255:
+        msg = f"{msg}\n\n{_SSH_HINT}"
+    return msg
+
+
+def _ssh_argv(cfg: RecorderConfig) -> list[str]:
+    port = str(cfg.sync_port or 22)
+    user = (cfg.sync_user or "").strip()
+    host = (cfg.sync_host or "").strip()
+    if not host:
+        raise ValueError("sync_host is not configured")
+    if "@" in host:
+        raise ValueError("sync_host should be IP or hostname only (put user in sync_user)")
+    target = f"{user}@{host}" if user else host
+    return [
+        "ssh",
+        "-p",
+        port,
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        target,
+        "echo",
+        "sonata-ok",
+    ]
+
+
+def test_ssh(cfg: RecorderConfig) -> str:
+    """Return success message or raise RuntimeError with stderr."""
+    argv = _ssh_argv(cfg)
+    try:
+        out = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"ssh test failed: {exc}") from exc
+    if out.returncode != 0:
+        detail = (out.stderr or out.stdout or "").strip()
+        raise RuntimeError(
+            f"ssh failed (code {out.returncode}): {detail}\n\n{_SSH_HINT}"
+        )
+    body = (out.stdout or "").strip()
+    if "sonata-ok" not in body:
+        raise RuntimeError(f"unexpected ssh response: {body!r}\n\n{_SSH_HINT}")
+    return f"SSH OK to {(cfg.sync_user or '') + '@' if cfg.sync_user else ''}{cfg.sync_host}"
+
+
 _PROGRESS_RE = re.compile(
     r"^\s*([\d,]+)\s+(\d+)%\s+[\d.]+\w+/s\s+(\S+)",
 )
@@ -57,19 +134,18 @@ class TransferManager:
         with self._lock:
             return asdict(self._status)
 
-    def _ssh_target(self, cfg: RecorderConfig) -> str | None:
-        host = (cfg.sync_host or "").strip()
-        user = (cfg.sync_user or "").strip()
-        if not host:
-            return None
+    def _ssh_e_option(self, cfg: RecorderConfig) -> str:
         port = cfg.sync_port or 22
-        if user:
-            return f"ssh -p {port} -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
-        return f"ssh -p {port} -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
+        return (
+            f"ssh -p {port} -o BatchMode=yes -o ConnectTimeout=30 "
+            f"-o StrictHostKeyChecking=accept-new"
+        )
 
     def _rsync_dest(self, cfg: RecorderConfig) -> str:
         user = (cfg.sync_user or "").strip()
-        host = cfg.sync_host.strip()
+        host = (cfg.sync_host or "").strip()
+        if "@" in host:
+            raise ValueError("sync_host should be IP/hostname only (not user@host)")
         dest = (cfg.sync_dest or "~/sonata-recordings").strip()
         if user:
             return f"{user}@{host}:{dest}/"
@@ -131,10 +207,7 @@ class TransferManager:
         store = self._get_store()
         root = store.root.resolve()
         dest = self._rsync_dest(cfg)
-        port = str(cfg.sync_port or 22)
-        ssh_cmd = (
-            f"ssh -p {port} -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
-        )
+        ssh_cmd = self._ssh_e_option(cfg)
         # Compare each finished segment directory
         already: set[str] = set()
         for day_dir in sorted(root.iterdir()) if root.is_dir() else []:
@@ -195,10 +268,7 @@ class TransferManager:
         return self._ledger.synced_ids()
 
     def _run_rsync(self, cfg: RecorderConfig, root: Path, rel_paths: list[str]) -> None:
-        port = str(cfg.sync_port or 22)
-        ssh_cmd = (
-            f"ssh -p {port} -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
-        )
+        ssh_cmd = self._ssh_e_option(cfg)
         dest = self._rsync_dest(cfg)
         sources = [str(root / p) for p in rel_paths]
         argv = [
@@ -211,7 +281,7 @@ class TransferManager:
             *sources,
             dest,
         ]
-        err_text = ""
+        log_lines: list[str] = []
         try:
             with self._lock:
                 self._proc = subprocess.Popen(
@@ -225,6 +295,7 @@ class TransferManager:
             assert proc.stdout is not None
             for line in proc.stdout:
                 line = line.rstrip()
+                log_lines.append(line)
                 m = _PROGRESS_RE.match(line)
                 if m:
                     sent = int(m.group(1).replace(",", ""))
@@ -232,11 +303,9 @@ class TransferManager:
                     with self._lock:
                         self._status.sent_bytes = sent
                         self._status.current = current
-                elif line.startswith("rsync:") or "error" in line.lower():
-                    err_text = line
             code = proc.wait()
             if code != 0:
-                err_text = err_text or f"rsync exited {code}"
+                err_text = _format_rsync_failure(code, log_lines)
                 raise RuntimeError(err_text)
             fp = self._dest_fingerprint(cfg)
             for sid in self._pending_ids:

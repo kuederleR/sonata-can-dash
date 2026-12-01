@@ -4,7 +4,7 @@ set -euo pipefail
 
 JETSON_HOST="${JETSON_HOST:?Set JETSON_HOST to the Jetson hostname or IP}"
 REMOTE_USER="${REMOTE_USER:-jetson}"
-REMOTE_DIR="${REMOTE_DIR:-/mnt/ssd/sonata/recordings}"
+REMOTE_DIR="${REMOTE_DIR:-~/sonata/recordings}"
 LOCAL_DIR="${LOCAL_DIR:-./recordings-from-jetson}"
 
 mkdir -p "$LOCAL_DIR"

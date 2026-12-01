@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from can_reader.manager import ReaderManager
 from can_reader.state import SharedState
 from recorder.controller import RecorderController
 from recorder.file_services import RecordingFileServices
@@ -58,11 +59,13 @@ def create_app(
     state: SharedState,
     recorder: RecorderController | None = None,
     files: RecordingFileServices | None = None,
+    reader: ReaderManager | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Sonata CAN Dashboard", docs_url=None, redoc_url=None)
     app.state.shared = state  # type: ignore[attr-defined]
     app.state.recorder = recorder  # type: ignore[attr-defined]
     app.state.files = files  # type: ignore[attr-defined]
+    app.state.reader = reader  # type: ignore[attr-defined]
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -78,16 +81,35 @@ def create_app(
     async def files_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "files.html")
 
+    def _state_payload() -> dict:
+        payload = state.snapshot()
+        if reader is not None:
+            payload["reader"] = reader.ui_status()
+        return payload
+
     @app.get("/api/state")
     async def api_state() -> dict:
-        return state.snapshot()
+        return _state_payload()
+
+    if reader is not None:
+
+        @app.get("/api/reader")
+        async def api_reader() -> dict[str, Any]:
+            return reader.ui_status()
+
+        @app.post("/api/reader/simulate")
+        async def api_reader_simulate() -> dict[str, Any]:
+            try:
+                return reader.start_simulate()
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.websocket("/ws")
     async def ws_feed(websocket: WebSocket) -> None:
         await websocket.accept()
         try:
             while True:
-                await websocket.send_json(state.snapshot())
+                await websocket.send_json(_state_payload())
                 await asyncio.sleep(0.1)  # ~10 Hz
         except WebSocketDisconnect:
             log.debug("WebSocket client disconnected")
@@ -211,6 +233,16 @@ def create_app(
         async def api_files_transfer_cancel() -> dict[str, Any]:
             files.transfer.cancel()
             return files.transfer.status_dict()
+
+        @app.post("/api/files/ssh-test")
+        async def api_files_ssh_test() -> dict[str, Any]:
+            from recorder.transfer import test_ssh
+
+            try:
+                msg = test_ssh(recorder.get_config())
+            except (ValueError, RuntimeError) as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            return {"ok": True, "message": msg}
 
         @app.post("/api/files/sync-refresh")
         async def api_files_sync_refresh() -> dict[str, Any]:

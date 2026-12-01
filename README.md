@@ -52,7 +52,7 @@ python run.py --channel can0 --bitrate 500000
 
 ## Driving data recorder
 
-On the Jetson, the same `run.py` service records **hardware-encoded UVC video** and **decoded CAN** to the SSD when speed goes above **45 mph** and stops below **35 mph** (configurable, persisted on eMMC). Monitor and tweak at **http://\<jetson-ip\>:8080/record** — the web UI is optional; recording runs without it. Browse, sync, and delete segments at **http://\<jetson-ip\>:8080/files**.
+On the Jetson, the same `run.py` service records **hardware-encoded UVC video** and **decoded CAN** when speed goes above **45 mph** and stops below **35 mph** (configurable, persisted in `~/.config`). Segments default to **`~/sonata/recordings`** (works when booting from the SSD; no `/mnt/ssd` required). Monitor at **http://\<jetson-ip\>:8080/record**; browse and sync at **/files**.
 
 See [docs/recording.md](docs/recording.md) for SSD mount, `chrony`, systemd units, and pulling segments home with `scripts/pull_recordings.sh`.
 

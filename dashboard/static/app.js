@@ -24,6 +24,8 @@
     chk: $("chk"),
     conn: $("conn"),
     msgAges: $("msg-ages"),
+    simOffer: $("sim-offer"),
+    btnStartSim: $("btn-start-sim"),
   };
 
   const WATCH = [
@@ -84,10 +86,17 @@
       h.last_frame_age_s == null ? "—" : `${fmt(h.last_frame_age_s, 2)}s`;
     els.chk.textContent = String(h.checksum_errors ?? 0);
 
-    const online = !!h.connected && (h.last_frame_age_s == null || h.last_frame_age_s < 2);
-    els.conn.textContent = online ? "LIVE" : "OFFLINE";
-    els.conn.classList.toggle("online", online);
-    els.conn.classList.toggle("offline", !online);
+    const reader = payload.reader || {};
+    const simulating = !!reader.simulating || h.interface === "simulator";
+    const online = !simulating && !!h.connected && (h.last_frame_age_s == null || h.last_frame_age_s < 2);
+    els.conn.textContent = simulating ? "SIM" : online ? "LIVE" : "OFFLINE";
+    els.conn.classList.toggle("online", online || simulating);
+    els.conn.classList.toggle("offline", !(online || simulating));
+
+    if (els.simOffer && els.btnStartSim) {
+      const show = !!reader.can_offer_simulate;
+      els.simOffer.classList.toggle("hidden", !show);
+    }
 
     const ages = h.msg_age_s || {};
     els.msgAges.innerHTML = WATCH.map((name) => {
@@ -120,6 +129,21 @@
     ws.onerror = () => {
       ws.close();
     };
+  }
+
+  if (els.btnStartSim) {
+    els.btnStartSim.addEventListener("click", async () => {
+      els.btnStartSim.disabled = true;
+      try {
+        const r = await fetch("/api/reader/simulate", { method: "POST" });
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          alert(body.detail || "Could not start simulator");
+        }
+      } finally {
+        els.btnStartSim.disabled = false;
+      }
+    });
   }
 
   connect();
