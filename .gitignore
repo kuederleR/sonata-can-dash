@@ -7,3 +7,9 @@ venv/
 .DS_Store
 *.candump
 .pytest_cache/
+media/
+out/
+recordings/
+recordings-from-jetson/
+lanes/models/*.pth
+lanes/models/*.onnx

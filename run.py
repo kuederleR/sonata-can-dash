@@ -22,6 +22,8 @@ from can_reader.decode import FrameDecoder
 from can_reader.reader import CanReader, FrameSourceReader
 from can_reader.state import SharedState
 from dashboard.app import create_app
+from recorder.controller import RecorderController
+from recorder.file_services import RecordingFileServices
 
 log = logging.getLogger("sonata-can-dash")
 
@@ -51,6 +53,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Path to gear_map.json from calibrate_gear",
     )
     p.add_argument("-v", "--verbose", action="store_true")
+    p.add_argument(
+        "--no-recorder",
+        action="store_true",
+        help="Disable driving data recorder",
+    )
+    p.add_argument(
+        "--recorder-config",
+        type=Path,
+        default=None,
+        help="Path to recorder config.json (default: ~/.config/sonata-recorder/config.json)",
+    )
     return p.parse_args(argv)
 
 
@@ -91,14 +104,33 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     reader.start()
-    app = create_app(state)
+
+    recorder: RecorderController | None = None
+    file_services: RecordingFileServices | None = None
+    if not args.no_recorder:
+        recorder = RecorderController(
+            state,
+            config_path=args.recorder_config,
+            force_pyav=bool(args.simulate),
+            allow_null_video=bool(args.simulate),
+        )
+        recorder.start()
+        file_services = RecordingFileServices(recorder.get_config)
+        log.info("Recorder enabled (config %s)", args.recorder_config or "default")
+
+    app = create_app(state, recorder=recorder, files=file_services)
 
     import uvicorn
 
     log.info("Dashboard: http://%s:%d/  (phones: http://<this-host-ip>:%d/)", args.host, args.port, args.port)
+    if recorder is not None:
+        log.info("Recorder UI: http://%s:%d/record", args.host, args.port)
+        log.info("Files UI: http://%s:%d/files", args.host, args.port)
     try:
         uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     finally:
+        if recorder is not None:
+            recorder.stop()
         reader.stop()
     return 0
 

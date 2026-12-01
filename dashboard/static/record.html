@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c1117" />
+  <title>Sonata Recorder</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="brand">RECORDER</div>
+      <div class="top-right">
+        <a class="nav-link" href="/files">Files</a>
+        <a class="nav-link" href="/">CAN</a>
+        <div id="rec-badge" class="conn offline">IDLE</div>
+      </div>
+    </header>
+
+    <section class="rec-status" aria-label="Recording status">
+      <div class="rec-line">
+        <span class="rec-label">Speed</span>
+        <span id="rec-speed" class="rec-value">— mph</span>
+      </div>
+      <div class="rec-line">
+        <span class="rec-label">Segment</span>
+        <span id="rec-segment" class="rec-value mono">—</span>
+      </div>
+      <div class="rec-line">
+        <span class="rec-label">Elapsed</span>
+        <span id="rec-elapsed" class="rec-value">—</span>
+      </div>
+      <div class="rec-line">
+        <span class="rec-label">Disk free</span>
+        <span id="rec-disk" class="rec-value">—</span>
+      </div>
+      <div class="rec-line">
+        <span class="rec-label">Camera</span>
+        <span id="rec-camera" class="rec-value">—</span>
+      </div>
+      <p id="rec-error" class="rec-error hidden" role="alert"></p>
+    </section>
+
+    <section class="rec-modes" aria-label="Recording mode">
+      <div class="rec-modes-label">Mode</div>
+      <div class="btn-row">
+        <button type="button" class="btn" data-mode="auto">Auto</button>
+        <button type="button" class="btn" data-mode="force_on">Force on</button>
+        <button type="button" class="btn" data-mode="force_off">Force off</button>
+      </div>
+    </section>
+
+    <section class="rec-form" aria-label="Speed thresholds">
+      <div class="rec-modes-label">Speed gate (mph)</div>
+      <div class="form-grid">
+        <label class="form-field">
+          <span>Start above</span>
+          <input id="cfg-start" type="number" step="1" min="0" />
+        </label>
+        <label class="form-field">
+          <span>Stop below</span>
+          <input id="cfg-stop" type="number" step="1" min="0" />
+        </label>
+      </div>
+      <div class="form-grid">
+        <label class="form-field">
+          <span>Camera</span>
+          <input id="cfg-camera" type="text" />
+        </label>
+        <label class="form-field">
+          <span>Bitrate (Mbps)</span>
+          <input id="cfg-bitrate" type="number" step="1" min="1" />
+        </label>
+      </div>
+      <button type="button" id="cfg-save" class="btn btn-primary">Save config</button>
+      <p id="cfg-msg" class="rec-hint hidden"></p>
+    </section>
+
+    <footer class="health" aria-label="Gate detail">
+      <div><span class="hlab">GATE</span> <span id="rec-gate">—</span></div>
+      <div><span class="hlab">OUT</span> <span id="rec-out">—</span></div>
+    </footer>
+  </div>
+  <script src="/static/record.js"></script>
+</body>
+</html>

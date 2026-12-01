@@ -1,9 +1,7 @@
 [Unit]
-Description=Sonata CAN Dashboard (listen-only reader + web UI)
-After=network.target
-# Ensure can0 is up before starting, e.g. a oneshot that runs:
-#   ip link set can0 up type can bitrate 500000 listen-only on
-Wants=network-online.target
+Description=Sonata CAN Dashboard (CAN reader + recorder + web UI)
+After=network.target can0-listenonly.service
+Wants=network-online.target can0-listenonly.service
 
 [Service]
 Type=simple

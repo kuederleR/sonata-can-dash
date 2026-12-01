@@ -1,0 +1,13 @@
+[Unit]
+Description=SocketCAN can0 listen-only @ 500k (Sonata C-CAN)
+After=network.target
+Before=sonata-can-dash.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'ip link set can0 down 2>/dev/null; ip link set can0 up type can bitrate 500000 listen-only on'
+ExecStop=/bin/sh -c 'ip link set can0 down 2>/dev/null || true'
+
+[Install]
+WantedBy=multi-user.target

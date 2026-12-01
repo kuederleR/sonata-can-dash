@@ -50,6 +50,12 @@ python run.py --channel can0 --bitrate 500000
 
 5. On your phone (same Wi-Fi as the Jetson, or phone hotspot): **http://\<jetson-ip\>:8080**
 
+## Driving data recorder
+
+On the Jetson, the same `run.py` service records **hardware-encoded UVC video** and **decoded CAN** to the SSD when speed goes above **45 mph** and stops below **35 mph** (configurable, persisted on eMMC). Monitor and tweak at **http://\<jetson-ip\>:8080/record** — the web UI is optional; recording runs without it. Browse, sync, and delete segments at **http://\<jetson-ip\>:8080/files**.
+
+See [docs/recording.md](docs/recording.md) for SSD mount, `chrony`, systemd units, and pulling segments home with `scripts/pull_recordings.sh`.
+
 Built-in gear maps cover Sonata LF (`TCU11`/`TCU12`). Optional override if labels are wrong:
 
 ```bash
@@ -73,13 +79,38 @@ See [docs/RESEARCH-brake-signal.md](docs/RESEARCH-brake-signal.md).
 - Brake indicator, turn signals L/R, gear, throttle %
 - Health: interface name, frames/sec, last-frame age, checksum error count
 
+## Ego lane tracking (local video)
+
+A CULane-trained row-anchor network (Ultra-Fast-Lane-Detection, ResNet-18) finds lane points in the image. Each ego edge is smoothed onto its own points, so both sides stay on the paint together. Each line has its own certainty, which drops when that line jiggles: the overlay draws both edges electric blue and shifts a line toward gray as its certainty falls. The shaded lane between them is the near-field region. Homography is only used afterward to fill meter fields (`d0`, width, heading).
+
+Place footage at `media/dash_footage.mp4` (gitignored; see `media/README.md`). Weights live at `lanes/models/culane_res18.pth` (gitignored, ~170MB). If that file is missing:
+
+```bash
+pip install gdown
+gdown 1zXBRTw50WOzvUp6XKsi8Zrk3MUC3uFuq -O lanes/models/culane_res18.pth
+```
+
+```bash
+# Overlay on the footage. Lines are in image space.
+python -m lanes.tools.run_video \
+  --video media/dash_footage.mp4 \
+  --save-overlay out/overlay.mp4
+
+# Optional: set the ground plane so d0 / width are in meters
+python -m lanes.tools.bev_calibrator
+# open http://127.0.0.1:8090 — drag trapezoid corners, Save
+```
+
 ## Layout
 
 | Path | Role |
 |---|---|
 | `can_reader/` | SocketCAN listen-only reader, data-driven decode table, simulator, gear calibrator |
 | `dashboard/` | FastAPI + plain HTML/CSS/JS (WebSocket live updates) |
-| `run.py` | Starts reader + dashboard together |
+| `lanes/` | Ego lane tracker, BEV calibrator, offline video runner |
+| `run.py` | Starts reader + recorder + dashboard |
+| `recorder/` | Speed-gated segments (video + CAN JSONL) |
+| `docs/recording.md` | SSD, speed gate, sync, Jetson video pipeline |
 | `docs/jetson-setup.md` | JetPack, SPI vs J17/MTTCAN, systemd |
 | `docs/wiring.md` | OBD pins, termination, polarity |
 | `docs/RESEARCH-*.md` | Signal table and Jetson research this build is based on |
@@ -88,6 +119,7 @@ See [docs/RESEARCH-brake-signal.md](docs/RESEARCH-brake-signal.md).
 
 - **Yaw rate** — not in `hyundai_2015_ccan` for this car; see `can_reader/yaw_stub.py` for a future derived-yaw / IMU hook.
 - **Radar / FCW vision** — this car has no SCC radar; not part of this build.
+- **LDW / CAN fusion / Docker** — lane tracker is video-only for now; CAN warn logic and Jetson packaging come later.
 
 ## License / provenance
 

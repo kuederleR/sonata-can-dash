@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BEV Homography Calibrator</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <h1>BEV Homography Calibrator</h1>
+    <p>Drag the four source corners so lane paint is parallel in the bird’s-eye view, then save.</p>
+  </header>
+
+  <section class="controls">
+    <label>Frame fraction
+      <input type="range" id="frameFrac" min="0" max="100" value="15" />
+    </label>
+    <label>Lane width prior (m)
+      <input type="number" id="laneWidth" min="3.0" max="4.5" step="0.05" value="3.70" />
+    </label>
+    <label>Camera height (m)
+      <input type="number" id="camHeight" min="0.5" max="2.5" step="0.05" value="1.00" />
+    </label>
+    <button id="btnPreview" type="button">Refresh preview</button>
+    <button id="btnSave" type="button" class="primary">Save calibration</button>
+    <span id="status"></span>
+  </section>
+
+  <section class="canvases">
+    <div class="panel">
+      <h2>Perspective (drag corners)</h2>
+      <canvas id="perspCanvas" width="640" height="360"></canvas>
+    </div>
+    <div class="panel">
+      <h2>Bird’s-eye preview</h2>
+      <img id="bevImg" alt="BEV preview" />
+    </div>
+  </section>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

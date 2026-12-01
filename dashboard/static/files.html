@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c1117" />
+  <title>Sonata Files</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="shell files-shell">
+    <header class="top">
+      <div class="brand">FILES</div>
+      <div class="top-right">
+        <a class="nav-link" href="/record">Rec</a>
+        <a class="nav-link" href="/">CAN</a>
+      </div>
+    </header>
+
+    <section class="rec-form" aria-label="Mac sync target">
+      <div class="rec-modes-label">Sync target (Mac)</div>
+      <div class="form-grid">
+        <label class="form-field">
+          <span>Host</span>
+          <input id="sync-host" type="text" placeholder="192.168.1.20" />
+        </label>
+        <label class="form-field">
+          <span>SSH user</span>
+          <input id="sync-user" type="text" placeholder="ryan" />
+        </label>
+      </div>
+      <label class="form-field">
+        <span>Destination path</span>
+        <input id="sync-dest" type="text" placeholder="~/sonata-recordings" />
+      </label>
+      <button type="button" id="sync-save" class="btn btn-primary">Save sync target</button>
+    </section>
+
+    <section class="files-toolbar" aria-label="Filters and actions">
+      <div class="filter-chips" role="tablist">
+        <button type="button" class="chip active" data-synced="all">All</button>
+        <button type="button" class="chip" data-synced="no">Not synced</button>
+        <button type="button" class="chip" data-synced="yes">Synced</button>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-select-unsynced" class="btn">Select not synced</button>
+        <button type="button" id="btn-clear" class="btn">Clear</button>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-send" class="btn btn-primary">Send</button>
+        <button type="button" id="btn-download" class="btn">Download</button>
+        <button type="button" id="btn-delete" class="btn">Delete</button>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-refresh-sync" class="btn">Refresh sync</button>
+      </div>
+      <div id="transfer-bar" class="transfer-bar hidden" aria-live="polite">
+        <span id="transfer-text">—</span>
+        <button type="button" id="btn-cancel-transfer" class="btn">Cancel</button>
+      </div>
+      <p id="files-msg" class="rec-hint hidden"></p>
+    </section>
+
+    <section id="files-list" class="files-list" aria-label="Segments"></section>
+  </div>
+  <script src="/static/files.js"></script>
+</body>
+</html>

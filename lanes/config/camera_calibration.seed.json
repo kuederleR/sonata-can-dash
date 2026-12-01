@@ -1,0 +1,22 @@
+{
+  "image_size": [
+    640,
+    360
+  ],
+  "focal_length": 600.0,
+  "principal_point": [
+    320.0,
+    180.0
+  ],
+  "vanishing_point": [
+    333.7,
+    177.3
+  ],
+  "horizon_y": 177.3,
+  "camera_height_m": 1.00,
+  "camera_pitch_deg": -0.26,
+  "camera_yaw_deg": 1.31,
+  "camera_roll_deg": 0.0,
+  "slope_difference_mR_minus_mL": 3.763,
+  "standard_lane_width_prior_m": 3.75
+}

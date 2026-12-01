@@ -2,3 +2,9 @@ python-can==4.5.0
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 websockets==14.1
+numpy==2.2.3
+opencv-python-headless==4.11.0.86
+python-multipart==0.0.20
+av==14.2.0
+torch==2.14.1
+torchvision==0.29.1
